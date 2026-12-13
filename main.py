@@ -11,9 +11,11 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-from sandbox import UnsafeCode, run_reference
+load_dotenv()  # before importing db, which reads DATABASE_URL
 
-load_dotenv()
+import db  # noqa: E402
+from accounts import router as accounts_router  # noqa: E402
+from sandbox import UnsafeCode, run_reference  # noqa: E402
 
 MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
@@ -152,9 +154,13 @@ class Profile(BaseModel):
     roadmap: list[RoadmapItem] = Field(description="8-12 topics in learning order")
 
 
+db.init()
+app.include_router(accounts_router)
+
+
 @app.get("/")
 def home():
-    return {"message": "DSA AI Backend Running Successfully", "model": MODEL}
+    return {"message": "DSA AI Backend Running Successfully", "model": MODEL, "accounts": db.ACCOUNTS_ENABLED}
 
 
 @app.post("/generate-profile", response_model=Profile)
