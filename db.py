@@ -22,8 +22,10 @@ SCHEMA = [
         email TEXT UNIQUE NOT NULL,
         name TEXT NOT NULL,
         password_hash TEXT NOT NULL,
+        recovery_hash TEXT,
         created_at BIGINT NOT NULL
     )""",
+    # One row per refresh token (rotated on every use). Access tokens are stateless JWTs.
     """CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY,
         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -31,12 +33,20 @@ SCHEMA = [
         expires_at BIGINT NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id)",
+    """CREATE TABLE IF NOT EXISTS password_resets (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        expires_at BIGINT NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS user_state (
         user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         data TEXT NOT NULL,
         updated_at BIGINT NOT NULL
     )""",
 ]
+
+
+MIGRATIONS = ["ALTER TABLE users ADD COLUMN recovery_hash TEXT"]
 
 
 def _connect():
@@ -79,4 +89,9 @@ def init() -> None:
         return
     for statement in SCHEMA:
         query(statement)
+    for column in MIGRATIONS:  # columns added after the first release
+        try:
+            query(column)
+        except Exception:
+            pass  # already exists
     print(f"[db] accounts enabled ({'postgres' if IS_POSTGRES else f'sqlite at {SQLITE_PATH}'})")
